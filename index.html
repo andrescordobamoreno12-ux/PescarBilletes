@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+  <title>Pesca de Billetes</title>
+  <link rel="icon" type="image/png" href="logoImg.png">
+  <style>
+    :root {
+      --bg: #020a14;
+      --panel: rgba(8, 18, 35, 0.92);
+      --panel2: #0d1f35;
+      --gold: #f0c040;
+      --gold2: #ffd700;
+      --danger: #e04040;
+      --danger2: #ff3333;
+      --success: #3ddc84;
+      --info: #4da8da;
+      --text: #e0dcd0;
+      --muted: #7088a0;
+      --border: rgba(255, 255, 255, 0.08);
+      --font: 'Segoe UI', system-ui, sans-serif;
+      --font-title: 'Georgia', 'Times New Roman', serif;
+      --azul: #1a6fc4;
+      --azul2: #2196F3;
+      --verde-btn: #2ecc40;
+      --naranja-btn: #f39c12;
+      --rojo-btn: #e74c3c;
+    }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: var(--font);
+      background: #010a16;
+      color: var(--text);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      display: flex;
+      flex-direction: column;
+      cursor: default;
+      position: relative;
+    }
+    #bgCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .water-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(ellipse at 50% 20%, rgba(20, 90, 180, 0.1) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 70%, rgba(8, 30, 60, 0.25) 0%, transparent 50%),
+        linear-gradient(180deg, rgba(2, 10, 20, 0.45) 0%, rgba(5, 18, 35, 0.5) 35%, rgba(3, 12, 25, 0.65) 70%, rgba(1, 6, 14, 0.85) 100%);
+      transition: background 0.8s;
+    }
+    .water-overlay.fog {
+      background: radial-gradient(ellipse at 50% 20%, rgba(20, 90, 180, 0.1) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 70%, rgba(8, 30, 60, 0.25) 0%, transparent 50%),
+        linear-gradient(180deg, rgba(2, 10, 20, 0.45) 0%, rgba(5, 18, 35, 0.5) 35%, rgba(3, 12, 25, 0.65) 70%, rgba(1, 6, 14, 0.85) 100%),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" opacity="0.1"><filter id="f"><feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="3"/></filter><rect width="100%" height="100%" filter="url(#f)"/></svg>');
+      background-blend-mode: soft-light;
+    }
+    .water-overlay.lightning {
+      animation: lightningStrike 8s infinite;
+    }
+    @keyframes lightningStrike {
+      0%,90%,100% { background-color: transparent; }
+      91% { background-color: rgba(180, 200, 255, 0.3); }
+      92% { background-color: transparent; }
+      93% { background-color: rgba(200, 220, 255, 0.35); }
+    }
+
+    .peligro-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 55;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+      box-shadow: inset 0 0 180px rgba(255, 10, 10, 0.7), inset 0 0 60px rgba(0, 0, 0, 0.9);
+      background: radial-gradient(ellipse at 50% 80%, rgba(80, 0, 0, 0.55) 0%, transparent 60%);
+    }
+    .peligro-overlay.activo {
+      opacity: 1;
+      animation: peligroPulse 0.7s infinite;
+    }
+    @keyframes peligroPulse {
+      0%,100% { box-shadow: inset 0 0 180px rgba(255, 10, 10, 0.7), inset 0 0 60px rgba(0,0,0,0.9); }
+      50% { box-shadow: inset 0 0 250px rgba(255, 0, 0, 0.95), inset 0 0 100px rgba(0,0,0,0.95); }
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 16px;
+      background: rgba(6, 14, 28, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 30;
+      flex-shrink: 0;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-height: 50px;
+    }
+    .header .logo {
+      font-family: var(--font-title);
+      font-size: 1.2rem;
+      color: var(--gold);
+      text-shadow: 0 0 18px rgba(240, 192, 64, 0.5);
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .logo img {
+      height: 50px;
+      width: 50px;
+      border-radius: 50%;
+      filter: drop-shadow(0 4px 12px rgba(255, 215, 0, 0.7));
+    }
+    .header .zone-selector-header {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      flex: 1;
+      min-width: 200px;
+    }
+    .zone-btn {
+      padding: 5px 11px;
+      border-radius: 16px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: rgba(13, 31, 53, 0.8);
+      color: var(--muted);
+      transition: all 0.25s;
+      white-space: nowrap;
+      font-family: var(--font);
+      outline: none;
+    }
+    .zone-btn.active {
+      background: var(--info);
+      color: #fff;
+      border-color: var(--info);
+      box-shadow: 0 0 14px rgba(77, 168, 218, 0.4);
+    }
+    .zone-btn.locked {
+      opacity: 0.4;
+      pointer-events: none;
+      filter: grayscale(0.5);
+    }
+    .zone-badge {
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--info);
+    }
+    .zone-badge.dangerous {
+      color: var(--danger);
+      border-color: rgba(255, 80, 80, 0.3);
+      animation: zonePulse 2s infinite;
+    }
+    @keyframes zonePulse {
+      0%,100% { box-shadow: 0 0 8px rgba(255, 50, 50, 0.2); }
+      50% { box-shadow: 0 0 20px rgba(255, 50, 50, 0.5); }
+    }
+    .header .stats {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.73rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .stat-item .val {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.83rem;
+    }
+    .stat-item .val.golden {
+      color: var(--gold2);
+      text-shadow: 0 0 10px rgba(255, 215, 0, 0.4);
+    }
+
+    .main-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      z-index: 1;
+      min-height: 0;
+      gap: 16px;
+    }
+    .water-scene {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(ellipse at 50% 35%, rgba(15, 55, 110, 0.35) 0%, rgba(3, 12, 28, 0.75) 55%, rgba(1, 6, 16, 0.9) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.5s ease;
+      overflow: hidden;
+      border: none;
+      border-radius: 0;
+      box-shadow: inset 0 0 160px rgba(8, 30, 60, 0.35);
+    }
+    .water-scene.shaking {
+      animation: sceneShake 0.5s ease-in-out;
+    }
+    .water-scene.glowing-red {
+      box-shadow: inset 0 0 200px rgba(255, 40, 40, 0.55), 0 0 100px rgba(255, 30, 30, 0.5);
+      animation: pulseRed 0.55s infinite;
+    }
+    .water-scene.glowing-gold {
+      box-shadow: inset 0 0 200px rgba(240, 180, 40, 0.4), 0 0 120px rgba(240, 192, 64, 0.55);
+    }
+    .water-scene.boss-mode {
+      box-shadow: inset 0 0 260px rgba(255, 20, 20, 0.7), 0 0 160px rgba(255, 40, 40, 0.8);
+      animation: pulseRedBoss 0.35s infinite;
+    }
+    .water-scene.deep-dark {
+      background: radial-gradient(ellipse at 50% 35%, rgba(5, 15, 30, 0.5) 0%, rgba(1, 4, 12, 0.95) 60%, rgba(0, 2, 6, 1) 100%);
+      box-shadow: inset 0 0 220px rgba(0, 0, 0, 0.9);
+    }
+    @keyframes sceneShake {
+      0%,100% { transform: translateX(0); }
+      10% { transform: translateX(-14px); }
+      20% { transform: translateX(14px); }
+      30% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      50% { transform: translateX(-6px); }
+      60% { transform: translateX(6px); }
+      70% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+      90% { transform: translateX(-1px); }
+    }
+    @keyframes pulseRed {
+      0%,100% { box-shadow: inset 0 0 200px rgba(255, 40, 40, 0.45), 0 0 80px rgba(255, 30, 30, 0.4); }
+      50% { box-shadow: inset 0 0 260px rgba(255, 40, 40, 0.7), 0 0 150px rgba(255, 30, 30, 0.7); }
+    }
+    @keyframes pulseRedBoss {
+      0%,100% { box-shadow: inset 0 0 260px rgba(255, 15, 15, 0.6), 0 0 140px rgba(255, 20, 20, 0.7); }
+      50% { box-shadow: inset 0 0 340px rgba(255, 10, 10, 0.9), 0 0 220px rgba(255, 10, 10, 0.95); }
+    }
+
+    .ocean-life {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .fish-swim {
+      position: absolute;
+      pointer-events: none;
+      animation: swimLinear var(--dur) linear infinite;
+      animation-delay: var(--delay);
+      opacity: var(--op);
+      font-size: var(--size);
+      filter: blur(var(--blur));
+      transform: scaleX(var(--dir));
+    }
+    @keyframes swimLinear {
+      0% { transform: translateX(105vw) scaleX(var(--dir)); }
+      100% { transform: translateX(-15vw) scaleX(var(--dir)); }
+    }
+    .bubble-float {
+      position: absolute;
+      pointer-events: none;
+      width: var(--bw);
+      height: var(--bw);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(180, 210, 240, 0.5), rgba(100, 160, 210, 0.15));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      bottom: -20px;
+      animation: bubbleUp var(--bdur) linear infinite;
+      animation-delay: var(--bdelay);
+      left: var(--bleft);
+      z-index: 0;
+    }
+    @keyframes bubbleUp {
+      0% { bottom: -30px; opacity: 0; transform: translateX(0) scale(0.6); }
+      10% { opacity: 0.7; }
+      50% { transform: translateX(20px) scale(1); }
+      90% { opacity: 0.5; }
+      100% { bottom: 105%; opacity: 0; transform: translateX(-15px) scale(0.3); }
+    }
+    .particle-float {
+      position: absolute;
+      pointer-events: none;
+      width: var(--pw);
+      height: var(--pw);
+      background: rgba(200, 220, 240, var(--pop));
+      border-radius: 50%;
+      animation: particleDrift var(--pdur) linear infinite;
+      animation-delay: var(--pdelay);
+      left: var(--pleft);
+      top: var(--ptop);
+      z-index: 0;
+    }
+    @keyframes particleDrift {
+      0% { transform: translate(0, 0); opacity: 0; }
+      15% { opacity: var(--pop); }
+      50% { transform: translate(30px, -40px); }
+      85% { opacity: var(--pop); }
+      100% { transform: translate(-10px, -90px); opacity: 0; }
+    }
+
+    .scene-content-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+      transition: all 0.5s ease;
+    }
+    .scene-content-overlay .bill-img {
+      max-width: 55vw;
+      max-height: 30vh;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.7));
+      border-radius: 10px;
+      transition: all 0.4s ease;
+      pointer-events: none;
+    }
+    .bill-img.caught {
+      animation: billCaught 0.7s ease-out forwards;
+    }
+    .bill-img.escaped {
+      animation: billEscaped 0.8s ease-in forwards;
+    }
+    @keyframes billCaught {
+      0% { transform: scale(1); filter: brightness(1); }
+      35% { transform: scale(1.4); filter: brightness(3.5); }
+      100% { transform: scale(1.1); filter: brightness(2) drop-shadow(0 0 50px rgba(255, 215, 0, 0.9)); }
+    }
+    @keyframes billEscaped {
+      0% { transform: translateY(0) scale(1); opacity: 1; }
+      100% { transform: translateY(180%) scale(0.3) rotate(30deg); opacity: 0; filter: blur(14px); }
+    }
+
+    .timing-indicator {
+      position: absolute;
+      top: 35%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 3.8rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 60px rgba(255, 255, 100, 0.95), 0 0 120px rgba(255, 200, 50, 0.7), 0 4px 20px rgba(0, 0, 0, 0.6);
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+    .timing-indicator.active {
+      opacity: 1;
+      animation: timingPop 0.35s ease-out;
+    }
+    @keyframes timingPop {
+      0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+      50% { transform: translate(-50%, -50%) scale(1.7); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1); opacity: 0.9; }
+    }
+
+    .boss-alert {
+      position: absolute;
+      top: 10%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-title);
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      pointer-events: none;
+      z-index: 14;
+      opacity: 0;
+      transition: opacity 0.3s;
+      text-shadow: 0 0 40px rgba(255, 215, 0, 0.9), 0 0 80px rgba(255, 100, 30, 0.6);
+      color: #ffe080;
+    }
+    .boss-alert.active {
+      opacity: 1;
+      animation: bossTextPulse 0.5s infinite;
+    }
+    @keyframes bossTextPulse {
+      0%,100% { transform: translate(-50%, -50%) scale(1); }
+      50% { transform: translate(-50%, -50%) scale(1.15); }
+    }
+
+    .progress-wrap {
+      width: 70%;
+      max-width: 520px;
+      height: 28px;
+      background: rgba(0, 0, 0, 0.6);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.12);
+      position: relative;
+      box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.7);
+      z-index: 6;
+      flex-shrink: 0;
+      margin: 8px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 14px;
+      transition: width 0.15s linear, background 0.3s;
+      background: linear-gradient(90deg, #d04040, #e08040, #e0c040);
+      position: relative;
+      width: 0%;
+    }
+    .progress-fill.danger {
+      background: linear-gradient(90deg, #a02020, #d03030, #e04040);
+      animation: flashBar 0.35s infinite;
+    }
+    .progress-fill.almost {
+      background: linear-gradient(90deg, #e0c040, #ffd700, #fff060);
+      box-shadow: 0 0 30px rgba(255, 215, 0, 0.7);
+    }
+    @keyframes flashBar {
+      0%,100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .progress-label {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #fff;
+      text-shadow: 0 1px 4px #000;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 11px 22px;
+      border-radius: 28px;
+      font-weight: 700;
+      font-size: 0.88rem;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      border: none;
+      transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      font-family: var(--font);
+      text-transform: uppercase;
+      outline: none;
+      white-space: nowrap;
+      position: relative;
+      overflow: hidden;
+      z-index: 6;
+      flex-shrink: 0;
+    }
+    .btn:active { transform: scale(0.88); transition: transform 0.06s; }
+    .btn-azul {
+      background: linear-gradient(180deg, #4da8f0 0%, #1a6fc4 45%, #0d4f8b 100%);
+      color: #fff;
+      box-shadow: 0 10px 40px rgba(26, 111, 196, 0.5), 0 0 60px rgba(33, 150, 243, 0.25);
+      font-size: 1.15rem;
+      padding: 16px 36px;
+      letter-spacing: 0.05em;
+      animation: azulGlow 2.5s infinite;
+    }
+    .btn-azul:hover { box-shadow: 0 14px 50px rgba(26, 111, 196, 0.7), 0 0 80px rgba(33, 150, 243, 0.4); transform: translateY(-4px); }
+    @keyframes azulGlow {
+      0%,100% { box-shadow: 0 10px 40px rgba(26,111,196,0.5), 0 0 60px rgba(33,150,243,0.25); }
+      50% { box-shadow: 0 10px 55px rgba(26,111,196,0.7), 0 0 90px rgba(33,150,243,0.45); }
+    }
+    .btn-green { background: linear-gradient(180deg, #4ae07a 0%, #1d9d4a 100%); color: #fff; box-shadow: 0 6px 20px rgba(30,160,70,0.35); }
+    .btn-red { background: linear-gradient(180deg, #ff5555 0%, #cc2222 100%); color: #fff; box-shadow: 0 6px 20px rgba(200,30,30,0.4); }
+    .btn-dark { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+
+    .btn-click-move {
+      position: fixed;
+      z-index: 60;
+      transition: left 0.5s ease, top 0.5s ease, background 0.3s, box-shadow 0.3s;
+      width: 115px;
+      height: 115px;
+      border-radius: 50%;
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      text-align: center;
+      line-height: 1.15;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid rgba(255, 255, 255, 0.25);
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+      pointer-events: auto;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+      box-shadow: 0 0 40px rgba(255, 80, 80, 0.55), 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+    .btn-click-move.verde {
+      background: radial-gradient(circle at 42% 32%, #5dfc6e, #1e8b2e);
+      border-color: rgba(100, 255, 100, 0.6);
+      box-shadow: 0 0 55px rgba(46, 204, 64, 0.65), 0 10px 25px rgba(0,0,0,0.6);
+      animation: btnPulseVerde 1.2s infinite;
+    }
+    .btn-click-move.naranja {
+      background: radial-gradient(circle at 42% 32%, #f5b041, #b85e0c);
+      border-color: rgba(255, 180, 60, 0.6);
+      box-shadow: 0 0 55px rgba(243, 156, 18, 0.65), 0 10px 25px rgba(0,0,0,0.6);
+      animation: btnPulseNaranja 1.0s infinite;
+    }
+    .btn-click-move.rojo {
+      background: radial-gradient(circle at 42% 32%, #ff4040, #8b0000);
+      border-color: rgba(255, 60, 60, 0.7);
+      box-shadow: 0 0 65px rgba(231, 76, 60, 0.8), 0 10px 30px rgba(0,0,0,0.7);
+      animation: btnPulseRojo 0.7s infinite;
+    }
+    @keyframes btnPulseVerde {
+      0%,100% { box-shadow: 0 0 45px rgba(46,204,64,0.55), 0 10px 25px rgba(0,0,0,0.6); }
+      50% { box-shadow: 0 0 70px rgba(46,204,64,0.8), 0 10px 28px rgba(0,0,0,0.6); }
+    }
+    @keyframes btnPulseNaranja {
+      0%,100% { box-shadow: 0 0 45px rgba(243,156,18,0.55), 0 10px 25px rgba(0,0,0,0.6); }
+      50% { box-shadow: 0 0 70px rgba(243,156,18,0.8), 0 10px 28px rgba(0,0,0,0.6); }
+    }
+    @keyframes btnPulseRojo {
+      0%,100% { box-shadow: 0 0 50px rgba(231,76,60,0.7), 0 10px 28px rgba(0,0,0,0.7); }
+      50% { box-shadow: 0 0 85px rgba(255,0,0,1), 0 10px 32px rgba(0,0,0,0.8); }
+    }
+
+    .status-msg {
+      text-align: center;
+      min-height: 24px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      z-index: 6;
+      flex-shrink: 0;
+      padding: 6px 12px;
+      letter-spacing: 0.02em;
+      position: relative;
+      margin: 4px 0;
+    }
+    .action-row {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+      z-index: 6;
+      flex-shrink: 0;
+      min-height: 54px;
+      align-items: center;
+      margin: 6px 0;
+    }
+    .cast-center-wrap {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10;
+      pointer-events: auto;
+      margin-top: 20px;
+    }
+
+    .hud {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      padding: 7px 16px;
+      background: rgba(6, 14, 28, 0.85);
+      border-top: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      flex-shrink: 0;
+      z-index: 20;
+      min-height: 36px;
+    }
+    .hud-item { display: flex; align-items: center; gap: 5px; font-size: 0.7rem; color: var(--muted); }
+    .hud-item .hv { color: var(--text); font-weight: 600; }
+
+    .reward-float {
+      position: fixed; pointer-events: none; z-index: 200;
+      font-size: 2.5rem; font-weight: 900; color: var(--gold2);
+      text-shadow: 0 0 30px rgba(255, 215, 0, 0.8);
+      animation: floatUp 1.5s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity:1; transform:translateY(0) scale(1); }
+      100% { opacity:0; transform:translateY(-150px) scale(1.8); }
+    }
+
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.8); z-index: 200; display: flex; align-items: center; justify-content: center;
+      animation: fadeIn 0.3s; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal-box {
+      background: #0a1628; border: 1px solid rgba(255,255,255,0.1); border-radius: 20px;
+      padding: 28px 22px; max-width: 440px; width: 90%; text-align: center;
+      box-shadow: 0 30px 80px rgba(0,0,0,0.7); animation: modalIn 0.4s cubic-bezier(0.175,0.885,0.32,1.275);
+    }
+    @keyframes modalIn {
+      from { transform: translateY(50px) scale(0.85); opacity: 0; }
+      to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .modal-icon { font-size: 3.5rem; margin-bottom: 10px; }
+    .modal-title { font-family: var(--font-title); font-size: 1.4rem; color: var(--gold); margin-bottom: 6px; }
+    .modal-msg { color: var(--muted); margin-bottom: 16px; line-height: 1.5; font-size: 0.9rem; }
+    .modal-amount { font-size: 2.5rem; font-weight: 900; color: var(--gold2); text-shadow: 0 0 30px rgba(255,215,0,0.6); font-family: var(--font-title); margin: 8px 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+  <div class="water-overlay" id="waterOverlay"></div>
+  <div class="peligro-overlay" id="peligroOverlay"></div>
+
+  <div class="header">
+    <span class="logo"><img src="logoImg.png" alt="Logo"></span>
+    <div class="zone-selector-header" id="zoneSelectorHeader">
+      <button class="zone-btn active" data-zone="0">🏞️ Río</button>
+      <button class="zone-btn" data-zone="1">🌊 Lago</button>
+      <button class="zone-btn" data-zone="2">🌑 Mar</button>
+      <button class="zone-btn locked" data-zone="3">💀 Prohibida</button>
+    </div>
+    <div class="stats">
+      <span class="stat-item">💰 <span class="val golden" id="hudAccum">0</span></span>
+      <span class="stat-item">🛡️ <span class="val" id="hudShield">No</span></span>
+      <span class="zone-badge" id="hudZone">Río Tranquilo</span>
+      <span class="stat-item">🏆 <span class="val" id="hudTotal">0</span></span>
+    </div>
+  </div>
+
+  <div class="main-area" id="mainArea">
+    <div class="water-scene" id="waterScene">
+      <div class="ocean-life" id="oceanLife"></div>
+      <div id="bubblesContainer" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;"></div>
+      <div id="particlesContainer" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;"></div>
+      <div class="scene-content-overlay" id="sceneContentOverlay">
+        <span style="font-size:3rem;opacity:0.7;">🌊</span>
+        <span style="color:var(--muted);font-size:0.9rem;">Listo para pescar...</span>
+      </div>
+      <div class="boss-alert hidden" id="bossAlert">👑 PRESA LEGENDARIA</div>
+      <div class="timing-indicator hidden" id="timingIndicator">¡AHORA!</div>
+    </div>
+
+    <div class="cast-center-wrap" id="castCenterWrap">
+      <button class="btn btn-azul" id="btnCast">🎯 Lanzar Caña</button>
+    </div>
+
+    <div class="status-msg" id="statusMsg">Elige zona y lanza tu caña 🎣</div>
+    <div class="progress-wrap hidden" id="progressWrap">
+      <div class="progress-fill" id="progressFill" style="width:0%;"></div>
+      <div class="progress-label" id="progressLabel">FUERZA</div>
+    </div>
+    <div class="action-row" id="actionRow">
+      <button class="btn btn-green hidden" id="btnCash">💰 Cobrar</button>
+      <button class="btn btn-red hidden" id="btnContinue">🎣 Seguir</button>
+      <button class="btn btn-dark hidden" id="btnDouble">🎲 Doblar o Perder</button>
+      <button class="btn btn-dark hidden" id="btnRetry">🔄 Reintentar</button>
+    </div>
+  </div>
+
+  <div class="hud">
+    <span class="hud-item">📋 Historial: <span class="hv" id="hudHistory">—</span></span>
+    <span class="hud-item">⚡ Dificultad: <span class="hv" id="hudDiff">Baja</span></span>
+    <span class="hud-item">🎪 Evento: <span class="hv" id="hudEvent">Ninguno</span></span>
+  </div>
+
+  <button class="btn-click-move hidden verde" id="btnClickMove">RECOGER</button>
+
+  <div class="modal-overlay hidden" id="modalOverlay">
+    <div class="modal-box">
+      <div class="modal-icon" id="modalIcon">💰</div>
+      <div class="modal-title" id="modalTitle"></div>
+      <div class="modal-msg" id="modalMsg"></div>
+      <div class="modal-amount hidden" id="modalAmt"></div>
+      <button class="btn btn-azul" id="modalBtn">Aceptar</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==================== AUDIO ENGINE (MP3 + SÍNTESIS FALLBACK) ====================
+      let audioCtx = null; // para efectos y fallback
+
+      // --- MÚSICA CON ARCHIVOS MP3 REALES ---
+      const musicaInicio = new Audio('musicaInicio.mp3');
+      musicaInicio.loop = true;
+      musicaInicio.volume = 0.5;
+      musicaInicio.preload = 'auto';
+
+      // Listas de música dinámica por fase
+      const musicaEspera = [
+        new Audio('musicaInicio.mp3'),
+      ];
+      const musicaPelea = [
+        new Audio('Kevin_MacLeod_ Volatile _Reaction.mp3')
+      ];
+      const musicaBoss = [
+        new Audio('Kevin_MacLeod_ Volatile _Reaction.mp3')
+      ];
+
+      // Configurar todas las músicas dinámicas
+      [...musicaEspera, ...musicaPelea, ...musicaBoss].forEach(a => {
+        a.loop = true;
+        a.volume = 0.5;
+        a.preload = 'auto';
+      });
+
+      let currentDynamicAudio = null;
+      let currentMusicStyle = null; // 'inicio', 'espera', 'pelea', 'boss'
+
+      // --- SÍNTESIS DE FALLBACK ---
+      let musicGainNode = null;
+      let currentMusicNodes = [];
+      let musicTimeout = null;
+
+      function initAudioCtx() {
+        if (!audioCtx) {
+          audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+          musicGainNode = audioCtx.createGain();
+          musicGainNode.gain.value = 0.25;
+          musicGainNode.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      }
+
+      function tone(f, type, d, v = 0.08, g = 0, when = 0) {
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime + when;
+        const o = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        o.type = type;
+        o.frequency.setValueAtTime(f, t);
+        if (g) o.frequency.linearRampToValueAtTime(f + g, t + d);
+        gain.gain.setValueAtTime(v, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + d);
+        o.connect(gain);
+        gain.connect(audioCtx.destination);
+        o.start(t);
+        o.stop(t + d);
+      }
+
+      function stopAllMusic() {
+        // Parar música MP3
+        if (currentDynamicAudio) {
+          currentDynamicAudio.pause();
+          currentDynamicAudio.currentTime = 0;
+          currentDynamicAudio = null;
+        }
+        musicaInicio.pause();
+        musicaInicio.currentTime = 0;
+        // Parar síntesis fallback
+        if (musicTimeout) { clearTimeout(musicTimeout); musicTimeout = null; }
+        currentMusicNodes.forEach(n => {
+          try { n.oscillator.stop(); } catch(e) {}
+          try { n.oscillator.disconnect(); } catch(e) {}
+          try { n.gain.disconnect(); } catch(e) {}
+        });
+        currentMusicNodes = [];
+        currentMusicStyle = null;
+      }
+
+      function playMusicLoop(style) {
+        if (currentMusicStyle === style) return;
+        stopAllMusic();
+        currentMusicStyle = style;
+        let audio = null;
+        if (style === 'inicio') {
+          audio = musicaInicio;
+        } else if (style === 'espera') {
+          audio = musicaEspera[Math.floor(Math.random() * musicaEspera.length)];
+        } else if (style === 'pelea') {
+          audio = musicaPelea[Math.floor(Math.random() * musicaPelea.length)];
+        } else if (style === 'boss') {
+          audio = musicaBoss[Math.floor(Math.random() * musicaBoss.length)];
+        }
+        if (audio) {
+          currentDynamicAudio = audio;
+          audio.currentTime = 0;
+          audio.play().catch(() => {
+            // Fallback a síntesis si no carga
+            playMusicLoopSintesis(style);
+          });
+        } else {
+          playMusicLoopSintesis(style);
+        }
+      }
+
+      function playMusicLoopSintesis(style) {
+        initAudioCtx();
+        if (!audioCtx || !musicGainNode) return;
+        stopAllMusic();
+        currentMusicStyle = style;
+        scheduleMusicLoopSintesis(style);
+      }
+
+      function scheduleMusicLoopSintesis(style) {
+        if (currentMusicStyle !== style) return;
+        const now = audioCtx.currentTime;
+        const dur = style === 'inicio' ? 4.0 : style === 'espera' ? 3.5 : style === 'pelea' ? 2.5 : 2.0;
+        const vol = style === 'boss' ? 0.18 : style === 'pelea' ? 0.14 : 0.10;
+        if (style === 'inicio') {
+          const notes = [130.81, 164.81, 196.00, 220.00, 261.63];
+          for (let i = 0; i < 3; i++) {
+            const f = notes[Math.floor(Math.random() * notes.length)];
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'sine';
+            o.frequency.value = f;
+            g.gain.setValueAtTime(0, now);
+            g.gain.linearRampToValueAtTime(vol * (0.5 + Math.random() * 0.5), now + 0.5);
+            g.gain.linearRampToValueAtTime(0, now + dur);
+            o.connect(g);
+            g.connect(musicGainNode);
+            o.start(now);
+            o.stop(now + dur);
+            currentMusicNodes.push({ oscillator: o, gain: g });
+          }
+        } else if (style === 'espera') {
+          const baseFreq = 60 + Math.random() * 40;
+          for (let i = 0; i < 2; i++) {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'triangle';
+            o.frequency.value = baseFreq * (i + 1);
+            g.gain.setValueAtTime(0, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.3);
+            g.gain.linearRampToValueAtTime(0, now + dur * 0.8);
+            o.connect(g);
+            g.connect(musicGainNode);
+            o.start(now);
+            o.stop(now + dur);
+            currentMusicNodes.push({ oscillator: o, gain: g });
+          }
+        } else if (style === 'pelea') {
+          const baseFreq = 80 + Math.random() * 30;
+          for (let i = 0; i < 3; i++) {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = i === 0 ? 'sawtooth' : 'square';
+            o.frequency.value = baseFreq + i * 30;
+            g.gain.setValueAtTime(0, now + i * 0.1);
+            g.gain.linearRampToValueAtTime(vol, now + i * 0.1 + 0.2);
+            g.gain.linearRampToValueAtTime(0, now + dur);
+            o.connect(g);
+            g.connect(musicGainNode);
+            o.start(now + i * 0.1);
+            o.stop(now + dur);
+            currentMusicNodes.push({ oscillator: o, gain: g });
+          }
+        } else if (style === 'boss') {
+          for (let i = 0; i < 4; i++) {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = i < 2 ? 'sawtooth' : 'square';
+            o.frequency.value = 40 + i * 25;
+            g.gain.setValueAtTime(0, now + i * 0.08);
+            g.gain.linearRampToValueAtTime(vol, now + i * 0.08 + 0.15);
+            g.gain.linearRampToValueAtTime(0, now + dur);
+            o.connect(g);
+            g.connect(musicGainNode);
+            o.start(now + i * 0.08);
+            o.stop(now + dur);
+            currentMusicNodes.push({ oscillator: o, gain: g });
+          }
+        }
+        musicTimeout = setTimeout(() => scheduleMusicLoopSintesis(style), (dur - 0.2) * 1000);
+      }
+
+      // --- Efectos de sonido (Web Audio) ---
+      function initAudio() { initAudioCtx(); }
+      function sfxCast() { initAudioCtx(); tone(200,'triangle',0.5,0.06,-100); tone(80,'sawtooth',0.4,0.04,-40); tone(300,'sine',0.6,0.03,-150); }
+      function sfxFalseAlarm() { initAudioCtx(); tone(400,'square',0.15,0.03,-200); }
+      function sfxNow() { initAudioCtx(); tone(800,'square',0.2,0.08,-300); tone(1200,'sine',0.15,0.06,-400); }
+      function sfxWin() { initAudioCtx(); tone(523,'sine',0.25,0.07,0); setTimeout(()=>tone(659,'sine',0.25,0.07,0),200); setTimeout(()=>tone(784,'sine',0.35,0.09,0),400); }
+      function sfxLose() { initAudioCtx(); tone(200,'sawtooth',0.6,0.06,-150); tone(60,'triangle',0.7,0.05,-30); }
+      function sfxBomb() { initAudioCtx(); tone(50,'sawtooth',0.8,0.12,200); tone(30,'square',0.9,0.1,100); tone(500,'triangle',0.3,0.08,-400); }
+      function sfxRare() { initAudioCtx(); tone(1000,'sine',0.3,0.08,0); tone(1500,'sine',0.35,0.07,0); tone(2000,'sine',0.4,0.1,0); tone(800,'triangle',0.5,0.06,200); }
+      function sfxClick() { initAudioCtx(); tone(600,'sine',0.05,0.02,-200); }
+      function sfxBossRoar() { initAudioCtx(); tone(40,'sawtooth',1.2,0.1,80); tone(60,'square',1.5,0.08,100); tone(300,'triangle',0.8,0.06,-200); }
+
+      // ==================== GAME STATE ====================
+      const ZONES = [
+        { name:'Río Tranquilo', icon:'🏞️', diffLabel:'Baja', baseDiff:0.85, bombChance:0.02, rareChance:0.01, bills:[5000,10000,20000], weights:[55,35,10], suspMin:120000, suspMax:350000 },
+        { name:'Lago Profundo', icon:'🌊', diffLabel:'Media', baseDiff:1.3, bombChance:0.06, rareChance:0.03, bills:[5000,10000,20000,50000], weights:[30,35,25,10], suspMin:180000, suspMax:420000 },
+        { name:'Mar Oscuro', icon:'🌑', diffLabel:'Alta', baseDiff:2.0, bombChance:0.12, rareChance:0.06, bills:[10000,20000,50000,100000], weights:[20,35,30,15], suspMin:240000, suspMax:520000 },
+        { name:'Zona Prohibida', icon:'💀', diffLabel:'Extrema', baseDiff:3.0, bombChance:0.2, rareChance:0.12, bills:[20000,50000,100000], weights:[25,40,35], suspMin:300000, suspMax:600000 }
+      ];
+      const BILL_BASE_STATS = {
+        5000:  { clickBase: 3.0, drainRate: 1.0, drainInterval: 2800, capMinInterval: 1200 },
+        10000: { clickBase: 2.5, drainRate: 1.2, drainInterval: 2200, capMinInterval: 1000 },
+        20000: { clickBase: 2.0, drainRate: 1.5, drainInterval: 1500, capMinInterval: 700 },
+        50000: { clickBase: 1.5, drainRate: 1.8, drainInterval: 900,  capMinInterval: 450 },
+        100000:{ clickBase: 1.0, drainRate: 2.0, drainInterval: 600,  capMinInterval: 300 }
+      };
+
+      let currentZone = 0;
+      let accumulated = 0, totalEarned = 0;
+      let hasShield = false;
+      let historyLog = [];
+      let currentCatch = null;
+      let power = 0;
+      let isFishing = false;
+      let drainInterval = null, moveInterval = null, eventInterval = null, timingTimeout = null;
+      let gamePhase = 'idle';
+      let timingWindow = null;
+      let clickTimestamps = [];
+      let fatigue = 0;
+      let drainActive = false, firstClickDone = false;
+      let suspenseTimeout = null, falseAlarmInterval = null;
+      let eventActive = null;
+      let isBossFight = false;
+      let currentBillStats = null;
+      let fightStartTime = 0;
+      let currentDrainInterval = 2000;
+      let btnColorState = 'verde';
+      let colorChangeInterval = null;
+
+      const $ = s => document.querySelector(s);
+      const bgCanvas = $('#bgCanvas'), bgCtx = bgCanvas.getContext('2d');
+      const waterOverlay = $('#waterOverlay');
+      const peligroOverlay = $('#peligroOverlay');
+      const waterScene = $('#waterScene');
+      const oceanLife = $('#oceanLife');
+      const bubblesContainer = $('#bubblesContainer');
+      const particlesContainer = $('#particlesContainer');
+      const sceneContentOverlay = $('#sceneContentOverlay');
+      const timingIndicator = $('#timingIndicator');
+      const bossAlert = $('#bossAlert');
+      const statusMsg = $('#statusMsg');
+      const progressWrap = $('#progressWrap'), progressFill = $('#progressFill'), progressLabel = $('#progressLabel');
+      const btnCast = $('#btnCast'), btnCash = $('#btnCash'), btnContinue = $('#btnContinue'), btnDouble = $('#btnDouble'), btnRetry = $('#btnRetry');
+      const btnClickMove = $('#btnClickMove');
+      const castCenterWrap = $('#castCenterWrap');
+      const actionRow = $('#actionRow');
+      const zoneSelectorHeader = $('#zoneSelectorHeader');
+      const hudAccum = $('#hudAccum'), hudShield = $('#hudShield'), hudZone = $('#hudZone'), hudTotal = $('#hudTotal');
+      const hudHistory = $('#hudHistory'), hudDiff = $('#hudDiff'), hudEvent = $('#hudEvent');
+      const modalOverlay = $('#modalOverlay'), modalIcon = $('#modalIcon'), modalTitle = $('#modalTitle'), modalMsg = $('#modalMsg'), modalAmt = $('#modalAmt'), modalBtn = $('#modalBtn');
+
+      let cw, ch;
+      const bgBubbles=[], bgSparkles=[];
+      function resizeCanvas(){ cw=window.innerWidth; ch=window.innerHeight; bgCanvas.width=cw; bgCanvas.height=ch; }
+      resizeCanvas(); window.addEventListener('resize', resizeCanvas);
+      for(let i=0;i<60;i++) bgBubbles.push({ x:Math.random()*cw, y:Math.random()*ch, r:Math.random()*3+1, s:Math.random()*0.5+0.1, o:Math.random()*0.3+0.08, w:Math.random()*Math.PI*2, ws:Math.random()*0.01+0.002 });
+      for(let i=0;i<80;i++) bgSparkles.push({ x:Math.random()*cw, y:Math.random()*ch*0.6, r:Math.random()*1.8+0.3, o:Math.random()*0.5+0.08, fs:Math.random()*0.04+0.01, ph:Math.random()*Math.PI*2, life:200+Math.random()*300, age:Math.floor(Math.random()*300) });
+      function animateBg(){
+        bgCtx.clearRect(0,0,cw,ch);
+        const grad=bgCtx.createLinearGradient(0,0,0,ch);
+        grad.addColorStop(0,'rgba(3,10,20,0.15)'); grad.addColorStop(0.3,'rgba(6,22,40,0.22)'); grad.addColorStop(0.65,'rgba(4,15,28,0.32)'); grad.addColorStop(1,'rgba(1,6,14,0.5)');
+        bgCtx.fillStyle=grad; bgCtx.fillRect(0,0,cw,ch);
+        const t=Date.now()*0.001;
+        for(let b of bgBubbles){ b.y-=b.s; b.w+=b.ws; if(b.y<-10){b.y=ch+10; b.x=Math.random()*cw;} const bx=b.x+Math.sin(b.w)*20; bgCtx.beginPath(); bgCtx.arc(bx,b.y,b.r,0,Math.PI*2); bgCtx.fillStyle=`rgba(160,200,230,${b.o})`; bgCtx.fill(); }
+        for(let s of bgSparkles){ s.age++; if(s.age>s.life){s.age=0; s.x=Math.random()*cw; s.y=Math.random()*ch*0.6; s.o=Math.random()*0.5+0.08;} const flick=Math.sin(t*s.fs*50+s.ph)*0.5+0.5; const op=s.o*flick*(1-s.age/s.life); bgCtx.beginPath(); bgCtx.arc(s.x,s.y,s.r,0,Math.PI*2); bgCtx.fillStyle=`rgba(220,235,255,${op})`; bgCtx.fill(); if(op>0.25){bgCtx.beginPath(); bgCtx.arc(s.x,s.y,s.r*3,0,Math.PI*2); bgCtx.fillStyle=`rgba(180,210,240,${op*0.12})`; bgCtx.fill();} }
+        requestAnimationFrame(animateBg);
+      }
+      animateBg();
+
+      function createOceanLife(){
+        oceanLife.innerHTML='';
+        const fishTypes=[ {emoji:'🐟',size:'1.2rem',weight:40,blur:'0px',opRange:[0.35,0.7],speedRange:[18,35]}, {emoji:'🐠',size:'1.5rem',weight:25,blur:'0px',opRange:[0.3,0.65],speedRange:[14,28]}, {emoji:'🐡',size:'1.8rem',weight:10,blur:'0px',opRange:[0.25,0.55],speedRange:[22,40]}, {emoji:'🦈',size:'2.4rem',weight:3,blur:'0.5px',opRange:[0.15,0.35],speedRange:[30,50]}, {emoji:'🐋',size:'3.5rem',weight:1,blur:'1px',opRange:[0.08,0.2],speedRange:[40,65]}, {emoji:'🐙',size:'2rem',weight:5,blur:'0px',opRange:[0.2,0.5],speedRange:[16,30]}, {emoji:'🦑',size:'1.6rem',weight:6,blur:'0px',opRange:[0.25,0.5],speedRange:[12,24]}, {emoji:'🐟',size:'0.9rem',weight:30,blur:'0px',opRange:[0.4,0.8],speedRange:[20,38]}, {emoji:'🐠',size:'1rem',weight:20,blur:'0px',opRange:[0.35,0.7],speedRange:[15,26]}, {emoji:'🦀',size:'1.3rem',weight:8,blur:'0px',opRange:[0.3,0.6],speedRange:[25,45]} ];
+        const totalFish=55+Math.floor(Math.random()*20); const frag=document.createDocumentFragment();
+        for(let i=0;i<totalFish;i++){ const type=fishTypes[Math.floor(Math.random()*fishTypes.length)]; const el=document.createElement('span'); el.className='fish-swim'; el.textContent=type.emoji; const topPos=Math.random()*92; const dur=type.speedRange[0]+Math.random()*(type.speedRange[1]-type.speedRange[0]); const delay=-(Math.random()*dur); const op=type.opRange[0]+Math.random()*(type.opRange[1]-type.opRange[0]); const dir=Math.random()<0.5?1:-1; el.style.cssText=`--dur:${dur}s;--delay:${delay}s;--op:${op};--size:${type.size};--blur:${type.blur};--dir:${dir};top:${topPos}%;`; frag.appendChild(el); }
+        oceanLife.appendChild(frag);
+      }
+      createOceanLife();
+      function createSceneBubbles(){ bubblesContainer.innerHTML=''; const frag=document.createDocumentFragment(); for(let i=0;i<40;i++){ const el=document.createElement('div'); el.className='bubble-float'; const size=Math.random()*8+3; el.style.cssText=`--bw:${size}px;--bdur:${4+Math.random()*12}s;--bdelay:-${Math.random()*8}s;--bleft:${Math.random()*95}%;`; frag.appendChild(el); } bubblesContainer.appendChild(frag); }
+      createSceneBubbles();
+      function createParticles(){ particlesContainer.innerHTML=''; const frag=document.createDocumentFragment(); for(let i=0;i<55;i++){ const el=document.createElement('div'); el.className='particle-float'; const size=Math.random()*3+1; el.style.cssText=`--pw:${size}px;--pdur:${6+Math.random()*16}s;--pdelay:-${Math.random()*10}s;--pleft:${Math.random()*95}%;--ptop:${20+Math.random()*75}%;--pop:${0.15+Math.random()*0.35};`; frag.appendChild(el); } particlesContainer.appendChild(frag); }
+      createParticles();
+
+      function fmt(n){ return Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+      function updateHUD(){
+        hudAccum.textContent=fmt(accumulated); hudShield.textContent=hasShield?'Sí 🛡️':'No'; hudTotal.textContent=fmt(totalEarned);
+        hudHistory.textContent=historyLog.slice(-5).join(' → ')||'—'; const z=ZONES[currentZone]; hudZone.textContent=z.icon+' '+z.name; hudDiff.textContent=z.diffLabel;
+        hudZone.classList.toggle('dangerous',currentZone>=2); hudEvent.textContent=eventActive||'Ninguno';
+      }
+      function setStatus(msg,cls=''){ statusMsg.textContent=msg; statusMsg.style.color=cls==='danger'?'var(--danger2)':cls==='success'?'var(--gold2)':cls==='suspense'?'#ffcc80':'var(--text)'; }
+      function spawnParticles(x,y,color,n=30){ for(let i=0;i<n;i++){ const p=document.createElement('div'); p.style.cssText=`position:fixed;pointer-events:none;z-index:180;left:${x}px;top:${y}px;width:${Math.random()*7+2}px;height:${Math.random()*7+2}px;background:${color};border-radius:50%;animation:sparkBurst ${0.5+Math.random()*0.7}s ease-out forwards;--dx:${Math.cos(Math.random()*Math.PI*2)*(Math.random()*100+30)}px;--dy:${Math.sin(Math.random()*Math.PI*2)*(Math.random()*100+30)}px;`; document.body.appendChild(p); setTimeout(()=>p.remove(),1200); } if(!document.getElementById('sparkBurst')){ const s=document.createElement('style'); s.id='sparkBurst'; s.textContent='@keyframes sparkBurst{0%{transform:translate(0,0) scale(1);opacity:1;}100%{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0;}}'; document.head.appendChild(s); } }
+      function floatReward(text,x,y){ const el=document.createElement('div'); el.className='reward-float'; el.textContent=text; el.style.left=x+'px'; el.style.top=y+'px'; document.body.appendChild(el); setTimeout(()=>el.remove(),1600); }
+      function showModal(icon,title,msg,amt=null,cb=null){ modalIcon.textContent=icon; modalTitle.textContent=title; modalMsg.textContent=msg; if(amt!==null){ modalAmt.textContent='$ '+fmt(amt); modalAmt.classList.remove('hidden'); } else modalAmt.classList.add('hidden'); modalOverlay.classList.remove('hidden'); modalBtn.onclick=()=>{ modalOverlay.classList.add('hidden'); if(cb)cb(); }; }
+      modalOverlay.addEventListener('click',e=>{ if(e.target===modalOverlay) modalOverlay.classList.add('hidden'); });
+
+      function moveClickButton(){ if(!isFishing||gamePhase!=='capture')return; const margin=100; const maxLeft=window.innerWidth-150; const maxTop=window.innerHeight-150; const minLeft=15,minTop=70; btnClickMove.style.left=(minLeft+Math.random()*(maxLeft-minLeft))+'px'; btnClickMove.style.top=(minTop+Math.random()*(maxTop-minTop))+'px'; }
+      function startMoveInterval(){ clearInterval(moveInterval); const base=isBossFight?900:1600; moveInterval=setInterval(moveClickButton,base+Math.random()*1400); }
+
+      function recordClick(){ const now=Date.now(); clickTimestamps.push(now); if(clickTimestamps.length>15)clickTimestamps.shift(); if(clickTimestamps.length>=5){ const intervals=[]; for(let i=1;i<clickTimestamps.length;i++)intervals.push(clickTimestamps[i]-clickTimestamps[i-1]); const mean=intervals.reduce((a,b)=>a+b,0)/intervals.length; const variance=intervals.reduce((s,i)=>s+(i-mean)**2,0)/intervals.length; if(Math.sqrt(variance)<25&&mean<160){ fatigue+=5; setStatus('🤖 Patrón automático detectado. Penalización.','danger'); } else if(Math.sqrt(variance)<40&&mean<220){ fatigue+=2; } else { fatigue=Math.max(0,fatigue-1); } } }
+
+      function randomizeButtonColor(){
+        const r=Math.random();
+        if(r<0.45) btnColorState='verde';
+        else if(r<0.80) btnColorState='naranja';
+        else btnColorState='rojo';
+        btnClickMove.classList.remove('verde','naranja','rojo');
+        btnClickMove.classList.add(btnColorState);
+      }
+      function startColorChangeInterval(){
+        clearInterval(colorChangeInterval);
+        randomizeButtonColor();
+        colorChangeInterval=setInterval(randomizeButtonColor, 2500+Math.random()*2000);
+      }
+
+      function getDynamicDrainInterval(){
+        if(!currentBillStats) return 2800;
+        const elapsed=(Date.now()-fightStartTime)/1000;
+        const reductionFactor=Math.floor(elapsed/15);
+        const base=currentBillStats.drainInterval;
+        const cap=currentBillStats.capMinInterval||700;
+        return Math.max(cap, base - reductionFactor*100);
+      }
+
+      function setZone(idx){
+        if(idx===3&&totalEarned<150000){ showModal('🔒','Zona Bloqueada','Necesitas $150.000 totales para desbloquear la Zona Prohibida.'); return; }
+        currentZone=idx; document.querySelectorAll('.zone-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+        if(idx===3&&totalEarned>=150000) document.querySelectorAll('.zone-btn')[3].classList.remove('locked');
+        updateHUD(); waterOverlay.classList.toggle('fog',idx>=2); waterOverlay.classList.toggle('lightning',idx===3);
+        setStatus('Zona: '+ZONES[idx].name+' | Espera: '+Math.round(ZONES[idx].suspMin/60000)+'-'+Math.round(ZONES[idx].suspMax/60000)+' min');
+      }
+      zoneSelectorHeader.addEventListener('click',e=>{ if(e.target.classList.contains('zone-btn')&&!e.target.classList.contains('locked')&&gamePhase==='idle') setZone(parseInt(e.target.dataset.zone)); });
+
+      function determineCatch(){
+        const z=ZONES[currentZone], r=Math.random();
+        if(r<z.bombChance) return {type:'bomba',value:0,label:'💣 BOMBA',diff:0};
+        if(r<z.bombChance+z.rareChance){ const evts=['cofre_dorado','tormenta','billete_legendario','pez_fantasma','doble_pesca','proteccion_divina']; return {type:'evento',evento:evts[Math.floor(Math.random()*evts.length)],label:'✨ Evento especial',diff:0}; }
+        const totalW=z.weights.reduce((a,b)=>a+b,0); let roll=Math.random()*totalW;
+        for(let i=0;i<z.bills.length;i++){ roll-=z.weights[i]; if(roll<=0){ const val=z.bills[i]; const stats=BILL_BASE_STATS[val]||BILL_BASE_STATS[5000]; return {type:'billete',value:val,diff:z.baseDiff,label:fmt(val),stats:{...stats}}; } }
+        return {type:'billete',value:5000,diff:ZONES[currentZone].baseDiff,label:'5.000',stats:{...BILL_BASE_STATS[5000]}};
+      }
+
+      function castLine(){
+        if(gamePhase!=='idle')return;
+        initAudio();
+        gamePhase='casting';
+        resetUI();
+        btnCast.classList.add('hidden');
+        castCenterWrap.classList.add('hidden');
+        setStatus('🎣 Lanzando la caña...');
+        sceneContentOverlay.innerHTML='<span style="font-size:3.5rem;animation:castAnim 0.7s ease-out forwards;">🎣</span>';
+        sfxCast();
+        playMusicLoop('espera');
+        if(!document.getElementById('castAnim')){ const s=document.createElement('style'); s.id='castAnim'; s.textContent='@keyframes castAnim{0%{transform:translateY(-80px) rotate(-40deg);opacity:0.3;}50%{transform:translateY(20px) rotate(5deg);opacity:1;}100%{transform:translateY(0) rotate(0);}}'; document.head.appendChild(s); }
+        setTimeout(()=>startSuspense(),800);
+      }
+
+      function startSuspense(){
+        gamePhase='suspense';
+        const z=ZONES[currentZone], dur=z.suspMin+Math.random()*(z.suspMax-z.suspMin), minText=Math.round(dur/60000);
+        setStatus('🐟 Buscando presa... (Puede tardar un poco...)','suspense');
+        sceneContentOverlay.innerHTML='<div style="animation:waterVibe 0.8s infinite;text-align:center;"><span style="font-size:2.8rem;">🌊</span><div style="color:var(--muted);">Esperando un pique...</div></div>';
+        if(!document.getElementById('waterVibe')){ const s=document.createElement('style'); s.id='waterVibe'; s.textContent='@keyframes waterVibe{0%,100%{transform:translateY(0) scale(1);}25%{transform:translateY(-8px) scale(1.03);}50%{transform:translateY(4px) scale(0.97);}75%{transform:translateY(-5px) scale(1.02);}}'; document.head.appendChild(s); }
+        let falseCount=0;
+        clearInterval(falseAlarmInterval);
+        falseAlarmInterval=setInterval(()=>{ if(gamePhase!=='suspense'){clearInterval(falseAlarmInterval);return;} if(Math.random()<0.3&&falseCount<5){ falseCount++; setStatus('⚠️ ¡Un tirón! ...falsa alarma',''); sfxFalseAlarm(); waterScene.classList.add('shaking'); setTimeout(()=>{waterScene.classList.remove('shaking'); if(gamePhase==='suspense')setStatus('🐟 Buscando presa...','suspense');},500); } },8000+Math.random()*15000);
+        clearTimeout(suspenseTimeout);
+        suspenseTimeout=setTimeout(()=>{clearInterval(falseAlarmInterval);revealCatch();},dur);
+      }
+
+      function revealCatch(){
+        gamePhase='reveal';
+        stopAllMusic();
+        const outcome=determineCatch();
+        currentCatch=outcome;
+        if(outcome.type==='billete'){
+          currentBillStats=outcome.stats;
+          isBossFight=outcome.value>=50000;
+          if(outcome.value>=100000){
+            setStatus('👑 ¡PRESA LEGENDARIA! $'+outcome.label,'success');
+            sfxBossRoar();
+            floatReward('👑 ¡LEGENDARIO!',window.innerWidth/2-90,window.innerHeight/2-50);
+            bossAlert.textContent='👑 PRESA LEGENDARIA';
+            bossAlert.classList.remove('hidden'); bossAlert.classList.add('active');
+            waterScene.classList.add('boss-mode');
+            playMusicLoop('boss');
+          } else if(outcome.value>=50000){
+            setStatus('💎 ¡Billete raro! $'+outcome.label,'success');
+            sfxRare();
+            bossAlert.textContent='⚡ PRESA RARA';
+            bossAlert.classList.remove('hidden'); bossAlert.classList.add('active');
+            waterScene.classList.add('glowing-red');
+            playMusicLoop('pelea');
+          } else {
+            setStatus('🔥 ¡'+outcome.label+' pesos! ¡A pescarlo!','');
+            waterScene.classList.add('glowing-gold');
+            playMusicLoop('pelea');
+          }
+          sceneContentOverlay.innerHTML=`<img src="billete${outcome.value/1000}K.png" alt="${outcome.label}" class="bill-img" onerror="this.style.display='none';this.parentElement.innerHTML+='<div style=\"background:linear-gradient(135deg,#1a3a2a,#0d2818);border:3px solid #4a8;border-radius:14px;padding:30px;color:#fff;font-size:1.4rem;font-weight:bold;\"><span style=\"font-size:3rem;\">💵</span><br>${outcome.label}</div>'">`;
+          setTimeout(()=>startCapture(outcome),600);
+        } else if(outcome.type==='bomba') handleBomb();
+        else if(outcome.type==='evento') handleEvent(outcome);
+      }
+
+      function handleBomb(){
+        gamePhase='gameover';
+        stopAllMusic();
+        waterScene.classList.add('glowing-red','shaking');
+        bossAlert.classList.add('hidden'); bossAlert.classList.remove('active');
+        waterScene.classList.remove('boss-mode','glowing-glow');
+        sceneContentOverlay.innerHTML='<span style="font-size:4.5rem;animation:bombExplode 0.5s ease-out;">💣💥</span>';
+        sfxBomb();
+        if(!document.getElementById('bombExplode')){ const s=document.createElement('style'); s.id='bombExplode'; s.textContent='@keyframes bombExplode{0%{transform:scale(0.2);filter:brightness(4);}50%{transform:scale(1.9);filter:brightness(6);}100%{transform:scale(1);}}'; document.head.appendChild(s); }
+        spawnParticles(window.innerWidth/2,window.innerHeight/2,'#ff3333',60);
+        if(hasShield){ hasShield=false; setStatus('🛡️ ¡Protección absorbió la bomba!','success'); setTimeout(()=>{ waterScene.classList.remove('glowing-red','shaking'); showModal('🛡️','Protección usada','Bomba neutralizada.',accumulated,()=>goDecision()); },900); }
+        else { const lost=accumulated; accumulated=0; setStatus('💥 ¡BOOM! Perdiste todo','danger'); setTimeout(()=>{ waterScene.classList.remove('glowing-red','shaking'); showModal('💥','¡BOMBA!','Perdiste $'+fmt(lost),lost,()=>{resetUI();gamePhase='idle';updateHUD();setStatus('Elige zona y lanza');castCenterWrap.classList.remove('hidden'); playMusicLoop('inicio'); }); },1000); }
+        updateHUD();
+      }
+
+      function handleEvent(outcome){
+        gamePhase='gameover';
+        stopAllMusic();
+        bossAlert.classList.add('hidden'); bossAlert.classList.remove('active');
+        waterScene.classList.remove('boss-mode','glowing-red','glowing-gold');
+        eventActive=outcome.evento.replace(/_/g,' ');
+        sceneContentOverlay.innerHTML='<span style="font-size:3.5rem;animation:chestOpen 0.7s ease-out;">✨🎁✨</span>';
+        sfxRare();
+        if(!document.getElementById('chestOpen')){ const s=document.createElement('style'); s.id='chestOpen'; s.textContent='@keyframes chestOpen{0%{transform:scale(0) rotate(-20deg);opacity:0;}50%{transform:scale(1.5) rotate(5deg);opacity:1;}100%{transform:scale(1);}}'; document.head.appendChild(s); }
+        spawnParticles(window.innerWidth/2,window.innerHeight/2,'#ffd700',45);
+        setTimeout(()=>{ const ev=outcome.evento; if(ev==='cofre_dorado'){ const b=30000+Math.floor(Math.random()*70000); accumulated+=b; showModal('🎁','Cofre Dorado','+$'+fmt(b),b,goDecision); } else if(ev==='tormenta'){ const b=Math.random()<0.5?Math.floor(accumulated*0.5):-Math.floor(accumulated*0.3); accumulated=Math.max(0,accumulated+b); showModal('⛈️','Tormenta',b>=0?'Ganaste $'+fmt(b):'Perdiste $'+fmt(-b),Math.abs(b),goDecision); } else if(ev==='billete_legendario'){ accumulated+=120000; showModal('💎','Billete Legendario','+$120.000',120000,goDecision); } else if(ev==='pez_fantasma'){ hasShield=true; showModal('👻','Pez Fantasma','¡Escudo obtenido!',null,goDecision); } else if(ev==='doble_pesca'){ accumulated*=2; showModal('✌️','Doble Pesca','Acumulado duplicado',accumulated,goDecision); } else if(ev==='proteccion_divina'){ hasShield=true; accumulated+=25000; showModal('👼','Protección Divina','Escudo + $25.000',25000,goDecision); } else goDecision(); updateHUD(); },800);
+      }
+
+      function goDecision(){
+        stopAllMusic();
+        bossAlert.classList.add('hidden'); bossAlert.classList.remove('active');
+        waterScene.classList.remove('boss-mode','glowing-red','glowing-gold','deep-dark');
+        peligroOverlay.classList.remove('activo');
+        isBossFight=false;
+        if(accumulated>0){
+          gamePhase='decision';
+          resetUI();
+          btnCast.classList.add('hidden'); castCenterWrap.classList.add('hidden');
+          btnRetry.classList.add('hidden');
+          btnCash.classList.remove('hidden'); btnContinue.classList.remove('hidden');
+          if(Math.random()<0.15&&accumulated>20000)btnDouble.classList.remove('hidden');
+          sceneContentOverlay.innerHTML='<span style="font-size:2.5rem;">🤔</span><div style="color:var(--muted);">¿Cobrar o seguir?</div>';
+          setStatus('💰 $'+fmt(accumulated)+' acumulado. ¡Decide!','success');
+        } else {
+          gamePhase='idle';
+          resetUI();
+          setStatus('Elige zona y lanza');
+          castCenterWrap.classList.remove('hidden');
+          playMusicLoop('inicio');
+        }
+        updateHUD();
+      }
+
+      // ==================== CAPTURE SYSTEM ====================
+      function startDrain(){
+        if(drainActive)return; drainActive=true; clearInterval(drainInterval);
+        const loop=()=>{
+          if(!isFishing)return;
+          currentDrainInterval=getDynamicDrainInterval();
+          const s=currentBillStats||BILL_BASE_STATS[5000];
+          power=Math.max(0,power-s.drainRate);
+          updateBar();
+          if(power<=0){ power=0; updateBar(); clearInterval(drainInterval); drainActive=false; isFishing=false; captureFailed(currentCatch); return; }
+          if(power<25){ waterScene.classList.add('deep-dark'); peligroOverlay.classList.add('activo'); } else { waterScene.classList.remove('deep-dark'); peligroOverlay.classList.remove('activo'); }
+          drainInterval=setTimeout(loop,currentDrainInterval);
+        };
+        drainInterval=setTimeout(loop,currentDrainInterval);
+      }
+
+      function startCapture(outcome){
+        gamePhase='capture'; power=0; isFishing=true; drainActive=false; firstClickDone=false; fatigue=0; clickTimestamps=[];
+        currentCatch=outcome; currentBillStats=outcome.stats||BILL_BASE_STATS[5000];
+        isBossFight=outcome.value>=50000; fightStartTime=Date.now(); currentDrainInterval=currentBillStats.drainInterval;
+        updateBar(); progressWrap.classList.remove('hidden'); progressFill.style.width='0%';
+        btnClickMove.classList.remove('hidden','verde','naranja','rojo'); btnColorState='verde'; btnClickMove.classList.add('verde');
+        btnClickMove.textContent=isBossFight?'¡LUCHA!':'RECOGER';
+        btnCast.classList.add('hidden'); castCenterWrap.classList.add('hidden'); btnCash.classList.add('hidden'); btnContinue.classList.add('hidden'); btnDouble.classList.add('hidden');
+        setStatus('🖱️ ¡Clics! ¡Verde suma, Naranja mitad, Rojo RESTA!','');
+        startColorChangeInterval();
+        moveClickButton(); startMoveInterval();
+        setTimeout(()=>{ if(!firstClickDone&&isFishing&&gamePhase==='capture'){ startDrain(); } },5000);
+        scheduleTiming();
+        clearInterval(eventInterval);
+        eventInterval=setInterval(()=>{ if(!isFishing||gamePhase!=='capture'){clearInterval(eventInterval);return;} const r=Math.random(); if(isBossFight){ if(r<0.35){ setStatus('🌊 ¡Ola monstruosa! -8','danger'); power=Math.max(0,power-8); updateBar(); waterScene.classList.add('shaking'); setTimeout(()=>waterScene.classList.remove('shaking'),500); } else if(r<0.55){ setStatus('⚡ ¡Descarga! -6','danger'); power=Math.max(0,power-6); updateBar(); } else if(r<0.65){ setStatus('💪 ¡Resistencia! +5','success'); power=Math.min(100,power+5); updateBar(); } } else { if(r<0.25){ setStatus('🌊 ¡Ola! -4','danger'); power=Math.max(0,power-4); updateBar(); waterScene.classList.add('shaking'); setTimeout(()=>waterScene.classList.remove('shaking'),400); } else if(r<0.45){ setStatus('⚓ Escape acelera','danger'); power=Math.max(0,power-5); updateBar(); } else if(r<0.55){ setStatus('💪 Mini bonus! +5','success'); power=Math.min(100,power+5); updateBar(); } } },isBossFight?3000:5000);
+      }
+
+      function scheduleTiming(){ clearTimeout(timingTimeout); if(!isFishing||gamePhase!=='capture')return; const delay=3000+Math.random()*5000; timingTimeout=setTimeout(()=>{ if(!isFishing)return; timingWindow={start:Date.now(),end:Date.now()+700,active:true}; timingIndicator.classList.remove('hidden'); timingIndicator.classList.add('active'); sfxNow(); setStatus('⚡ ¡AHORA! ¡Haz clic!',''); setTimeout(()=>{ if(timingWindow&&timingWindow.active){ timingWindow.active=false; timingIndicator.classList.add('hidden'); power=Math.max(0,power-12); updateBar(); setStatus('😞 Fallaste el timing. -12','danger'); if(isFishing&&gamePhase==='capture')scheduleTiming(); } },700); },delay); }
+
+      function onCaptureClick(e){
+        if(!isFishing||gamePhase!=='capture')return;
+        e.preventDefault(); initAudioCtx(); sfxClick(); recordClick();
+        if(!firstClickDone){ firstClickDone=true; startDrain(); }
+        if(fatigue>15)return;
+        const s=currentBillStats||BILL_BASE_STATS[5000];
+        let base=s.clickBase;
+        if(btnColorState==='verde') base=base;
+        else if(btnColorState==='naranja') base=base*0.5;
+        else if(btnColorState==='rojo') base=-base;
+        if(timingWindow&&timingWindow.active&&Date.now()>=timingWindow.start&&Date.now()<=timingWindow.end){
+          base=btnColorState==='rojo'? s.clickBase*2 : s.clickBase*5;
+          timingWindow.active=false; timingIndicator.classList.add('hidden');
+          setStatus('🎯 ¡TIMING PERFECTO! '+(base>0?'+':'')+Math.round(base),'success'); sfxWin();
+          spawnParticles(window.innerWidth/2,window.innerHeight/2,'#ffff00',30);
+        }
+        if(fatigue>8) base*=0.5;
+        if(fatigue>12) base*=0.2;
+        power=Math.max(0,Math.min(100,power+base));
+        updateBar();
+        if(power>=100){ power=100; updateBar(); clearInterval(drainInterval); drainActive=false; clearInterval(moveInterval); clearInterval(eventInterval); clearInterval(colorChangeInterval); isFishing=false; captureSuccess(currentCatch); return; }
+        const bx=parseInt(btnClickMove.style.left)||100, by=parseInt(btnClickMove.style.top)||200;
+        spawnParticles(bx+50,by+50,btnColorState==='rojo'?'#ff3333':btnColorState==='naranja'?'#ffaa00':'#ffd700',6);
+      }
+
+      function captureFailed(outcome){
+        gamePhase='gameover';
+        stopAllMusic();
+        clearInterval(drainInterval); clearInterval(moveInterval); clearInterval(eventInterval); clearInterval(colorChangeInterval);
+        drainActive=false; isFishing=false;
+        progressWrap.classList.add('hidden'); btnClickMove.classList.add('hidden');
+        waterScene.classList.remove('glowing-red','glowing-gold','boss-mode','deep-dark');
+        peligroOverlay.classList.remove('activo');
+        waterScene.classList.add('shaking');
+        bossAlert.classList.add('hidden'); bossAlert.classList.remove('active');
+        isBossFight=false;
+        setStatus('😢 ¡Se escapó! $'+outcome.label,'danger');
+        sfxLose();
+        const img=sceneContentOverlay.querySelector('.bill-img'); if(img)img.classList.add('escaped');
+        spawnParticles(window.innerWidth/2,window.innerHeight/2,'#ff6666',30);
+        historyLog.push('💨 '+outcome.label);
+        setTimeout(()=>{ waterScene.classList.remove('shaking'); btnRetry.classList.remove('hidden'); updateHUD(); },700);
+      }
+
+      function captureSuccess(outcome){
+        gamePhase='decision';
+        stopAllMusic();
+        clearInterval(drainInterval); clearInterval(moveInterval); clearInterval(eventInterval); clearInterval(colorChangeInterval);
+        drainActive=false; isFishing=false;
+        progressWrap.classList.add('hidden'); btnClickMove.classList.add('hidden');
+        waterScene.classList.remove('glowing-red','boss-mode','deep-dark');
+        peligroOverlay.classList.remove('activo');
+        waterScene.classList.add('glowing-gold');
+        bossAlert.classList.add('hidden'); bossAlert.classList.remove('active');
+        isBossFight=false;
+        accumulated+=outcome.value; totalEarned+=outcome.value;
+        historyLog.push('✅ $'+outcome.label);
+        setStatus('🎉 ¡Lo atrapaste! +$'+outcome.label,'success');
+        sfxWin();
+        const img=sceneContentOverlay.querySelector('.bill-img'); if(img)img.classList.add('caught');
+        spawnParticles(window.innerWidth/2,window.innerHeight/2,'#ffd700',55);
+        floatReward('+$'+fmt(outcome.value),window.innerWidth/2-70,window.innerHeight/2-70);
+        updateHUD();
+        if(totalEarned>=150000&&document.querySelectorAll('.zone-btn')[3].classList.contains('locked')){ document.querySelectorAll('.zone-btn')[3].classList.remove('locked'); showModal('🔓','Zona Desbloqueada','¡Zona Prohibida disponible!',null); }
+        setTimeout(()=>{ waterScene.classList.remove('glowing-gold'); btnCash.classList.remove('hidden'); btnContinue.classList.remove('hidden'); if(Math.random()<0.15&&accumulated>20000)btnDouble.classList.remove('hidden'); sceneContentOverlay.innerHTML='<span style="font-size:2.5rem;">🤔</span><div style="color:var(--muted);">¿Cobrar o seguir?</div>'; setStatus('💰 $'+fmt(accumulated)+' acumulado. ¡Decide!','success'); },1000);
+      }
+
+      function updateBar(){
+        progressFill.style.width=power+'%';
+        progressFill.classList.toggle('danger',power<30);
+        progressFill.classList.toggle('almost',power>75);
+        const pct=power;
+        if(pct<25) progressLabel.textContent='FASE 1 · RESISTE';
+        else if(pct<50) progressLabel.textContent='FASE 2 · ATENCIÓN';
+        else if(pct<75) progressLabel.textContent='FASE 3 · PELIGRO';
+        else progressLabel.textContent='FASE FINAL · ¡CASI!';
+      }
+
+      function cashOut(){ if(gamePhase!=='decision')return; const amt=accumulated; accumulated=0; hasShield=false; historyLog=[]; gamePhase='idle'; resetUI(); updateHUD(); setStatus('✅ Cobraste $'+fmt(amt)+'. ¡Seguro!','success'); castCenterWrap.classList.remove('hidden'); showModal('💰','¡Cobro Exitoso!','Retiraste $'+fmt(amt),amt); playMusicLoop('inicio'); }
+      function keepFishing(){ if(gamePhase!=='decision')return; gamePhase='idle'; resetUI(); btnCast.classList.remove('hidden'); castCenterWrap.classList.remove('hidden'); btnCash.classList.add('hidden'); btnContinue.classList.add('hidden'); btnDouble.classList.add('hidden'); updateHUD(); setStatus('🎣 Sigues con $'+fmt(accumulated)+'. ¡Cuidado!',''); sceneContentOverlay.innerHTML='<span style="font-size:2rem;">🌊</span><span style="color:var(--muted);">Acumulado: $'+fmt(accumulated)+'</span>'; playMusicLoop('inicio'); }
+      function doubleOrLose(){ if(gamePhase!=='decision')return; const risk=accumulated; accumulated=0; gamePhase='idle'; resetUI(); if(Math.random()<0.5){ accumulated=risk*2; updateHUD(); setStatus('🎉 ¡Doblaste! $'+fmt(accumulated),'success'); showModal('🎲','¡Doble o nada!','Ganaste el doble: $'+fmt(accumulated),accumulated,()=>goDecision()); } else { setStatus('💀 Perdiste todo','danger'); showModal('🎲','Doble o nada','Perdiste $'+fmt(risk),risk,()=>{gamePhase='idle';resetUI();updateHUD();setStatus('Elige zona y lanza');castCenterWrap.classList.remove('hidden');playMusicLoop('inicio');}); } }
+      function retry(){ gamePhase='idle'; resetUI(); updateHUD(); setStatus('Elige zona y lanza'); castCenterWrap.classList.remove('hidden'); playMusicLoop('inicio'); }
+
+      function resetUI(){
+        clearInterval(drainInterval); clearInterval(moveInterval); clearInterval(eventInterval); clearTimeout(timingTimeout); clearTimeout(suspenseTimeout); clearInterval(falseAlarmInterval); clearInterval(colorChangeInterval);
+        drainActive=false; isFishing=false; power=0; firstClickDone=false; fatigue=0; isBossFight=false; currentBillStats=null; currentDrainInterval=2000;
+        progressWrap.classList.add('hidden'); btnClickMove.classList.add('hidden'); btnClickMove.classList.remove('verde','naranja','rojo');
+        btnCash.classList.add('hidden'); btnContinue.classList.add('hidden'); btnDouble.classList.add('hidden'); btnRetry.classList.add('hidden');
+        btnCast.classList.remove('hidden'); castCenterWrap.classList.remove('hidden'); timingIndicator.classList.add('hidden');
+        bossAlert.classList.add('hidden'); bossAlert.classList.remove('active');
+        waterScene.classList.remove('shaking','glowing-red','glowing-gold','boss-mode','deep-dark'); peligroOverlay.classList.remove('activo');
+        sceneContentOverlay.innerHTML='<span style="font-size:3rem;opacity:0.7;">🌊</span><span style="color:var(--muted);">Listo para pescar...</span>';
+        progressFill.style.width='0%'; progressFill.classList.remove('danger','almost'); progressLabel.textContent='FUERZA';
+      }
+
+      btnCast.addEventListener('click',castLine);
+      btnClickMove.addEventListener('click',onCaptureClick);
+      btnClickMove.addEventListener('touchstart',onCaptureClick,{passive:false});
+      btnCash.addEventListener('click',cashOut); btnContinue.addEventListener('click',keepFishing); btnDouble.addEventListener('click',doubleOrLose); btnRetry.addEventListener('click',retry);
+      document.addEventListener('keydown',e=>{ if(e.code==='Space'&&gamePhase==='capture'){e.preventDefault();onCaptureClick(e);} if(e.code==='KeyC'&&gamePhase==='decision')cashOut(); if(e.code==='KeyS'&&gamePhase==='decision')keepFishing(); if(e.code==='KeyD'&&gamePhase==='decision')doubleOrLose(); if(e.code==='Enter'&&gamePhase==='idle')castLine(); });
+
+      updateHUD(); setStatus('Elige zona y lanza tu caña 🎣'); gamePhase='idle'; resetUI(); btnCast.classList.remove('hidden'); castCenterWrap.classList.remove('hidden'); setZone(0);
+
+      // Iniciar música de inicio tras la primera interacción
+      document.body.addEventListener('click', function initMusic() {
+        initAudioCtx();
+        if (gamePhase === 'idle' && currentMusicStyle !== 'inicio') {
+          playMusicLoop('inicio');
+        }
+      }, { once: true });
+    })();
+  </script>
+</body>
+</html>
